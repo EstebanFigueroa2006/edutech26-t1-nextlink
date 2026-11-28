@@ -78,7 +78,7 @@ export async function callApi<T = Record<string, unknown>>(accion: string, body:
 }
 
 export type Grupo = { grupo_id: number; curso: string; paralelo: string; materia: string | null; asignacion_id: number | null; gestiona_asistencia: boolean };
-export type Caso = { caso_id: string; grupo_id: number; est: string; tipo: string; estado: string; etapa: string; etapa_id: number; materia: string | null; nota: number | null; tarea: string | null; fecha_origen: string | null; fecha_limite: string | null; dias_habiles_restantes: number | null; vencido: boolean; motivo_cierre: string | null };
+export type Caso = { caso_id: string; grupo_id: number; est: string; tipo: string; estado: string; etapa: string; etapa_id: number; materia: string | null; nota: number | null; tarea: string | null; fecha_origen: string | null; fecha_limite: string | null; dias_habiles_restantes: number | null; justificante_medico?: boolean | null; vencido: boolean; motivo_cierre: string | null };
 export type Panel = { docente: string; hoy: string; grupos: Grupo[]; casos: Caso[] };
 export type DetalleCaso = { caso_id: string; mensajes: { mensaje_id: number; tipo: string; etapa_destino: number; canal: string; estado: string; texto: string | null }[]; eventos: { evento_id: number; accion: string; etapa_id: number; fecha_utc: string; actor: string | null }[]; plantillas: { etapa_id: number; variante: string; tipo: string; texto: string }[] };
 export const ETAPAS = ['Docente', 'Mentoría', 'Coordinación académica', 'Representante', 'DECE'];

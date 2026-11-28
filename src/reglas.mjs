@@ -5,6 +5,10 @@
 var PLAZO_DIAS = 5;
 var VENTANA_EVENTOS = 10;
 var NOTA_MINIMA = 7;
+// Tareas entregadas fuera de la fecha original: con justificante médico se califican sobre 10;
+// sin justificante, sobre 7. En los dos casos hay 5 días hábiles (PLAZO_DIAS) para entregar.
+var NOTA_MAXIMA = 10;
+var NOTA_SIN_JUSTIFICANTE = 7;
 var NIVELES = ['docente', 'mentoria', 'coordinacion', 'padre', 'dece'];
 var _DIA = 86400000;
 
@@ -54,8 +58,37 @@ function diaPlazo(fechaEvento, hoy) {
   return { dia: dia, vencido: dia > PLAZO_DIAS, fecha_limite: sumarDiasHabiles(fechaEvento, PLAZO_DIAS) };
 }
 
-function notaConTope(nota, porOlvido) {
-  return porOlvido ? Math.min(nota, NOTA_MINIMA) : nota;
+function notaConTope(nota, conTope) {
+  return conTope ? Math.min(nota, NOTA_SIN_JUSTIFICANTE) : nota;
+}
+
+function notaMaximaTarea(justificanteMedico) {
+  return justificanteMedico ? NOTA_MAXIMA : NOTA_SIN_JUSTIFICANTE;
+}
+
+// Califica una tarea entregada después de su fecha límite original.
+// t: {fecha_limite, fecha_entrega, nota?, justificante_medico?}
+// Con o sin justificante, la entrega cuenta solo dentro de los 5 días hábiles siguientes.
+function calificarTareaTardia(t) {
+  var justificante = !!t.justificante_medico;
+  var max = notaMaximaTarea(justificante);
+  var limite = sumarDiasHabiles(t.fecha_limite, PLAZO_DIAS);
+  var dia = diasHabilesEntre(t.fecha_limite, t.fecha_entrega);
+  var aceptada = !!t.fecha_entrega && t.fecha_entrega <= limite;
+  var hayNota = t.nota !== undefined && t.nota !== null && t.nota !== '';
+  var nota = hayNota ? Number(t.nota) : null;
+  var error = null;
+  if (hayNota && (isNaN(nota) || nota < 0 || nota > NOTA_MAXIMA)) error = 'La nota debe estar entre 0 y ' + NOTA_MAXIMA + '.';
+  return {
+    aceptada: aceptada,
+    justificante_medico: justificante,
+    nota_maxima: max,
+    dia_entrega: dia,
+    fecha_limite_entrega: limite,
+    nota_final: (aceptada && hayNota && !error) ? Math.min(nota, max) : null,
+    motivo: !t.fecha_entrega ? 'sin_entrega' : (aceptada ? (justificante ? 'con_justificante_sobre_10' : 'sin_justificante_sobre_7') : 'fuera_de_plazo'),
+    error: error
+  };
 }
 
 function _coma(n) { return Number(n).toFixed(2).replace('.', ','); }
@@ -103,10 +136,11 @@ function detectar(entrada) {
     eventos.push({ src: f, motivo: 'falta_injustificada', evento: f.fecha, ref: {} });
   });
   tareas.forEach(function (t) {
+    var just = !!t.justificante_medico;
     if (t.estado === 'no_entregada') {
-      eventos.push({ src: t, motivo: 'tarea_no_entregada', evento: t.fecha_limite, ref: { tarea_id: t.tarea_id } });
+      eventos.push({ src: t, motivo: 'tarea_no_entregada', evento: t.fecha_limite, ref: { tarea_id: t.tarea_id, justificante_medico: just } });
     } else if (t.estado === 'tardia_olvido') {
-      eventos.push({ src: t, motivo: 'entrega_tardia_olvido', evento: t.fecha_limite, ref: { tarea_id: t.tarea_id } });
+      eventos.push({ src: t, motivo: 'entrega_tardia_olvido', evento: t.fecha_limite, ref: { tarea_id: t.tarea_id, justificante_medico: just } });
     }
   });
 
@@ -146,8 +180,11 @@ function detectar(entrada) {
     if (e.motivo !== 'nota_baja' && ultimaNota !== null) etiqueta += ' (ultima nota ' + _coma(ultimaNota) + ')';
     // Entrega tardía por olvido: la tarea ya se entregó; el caso es solo informativo (tope 7), sin plazo que venza.
     var info = e.motivo === 'entrega_tardia_olvido';
+    var esTarea = e.motivo === 'tarea_no_entregada' || info;
+    var notaMax = esTarea ? notaMaximaTarea(e.ref.justificante_medico) : NOTA_MAXIMA;
     var explicacion = etiqueta + ', ' + pendientes + (pendientes === 1 ? ' pendiente' : ' pendientes') +
-      (info ? ', entregada con tope 7' : ', día ' + plazo.dia + ' de ' + PLAZO_DIAS);
+      (info ? ', entregada con tope ' + notaMax : ', día ' + plazo.dia + ' de ' + PLAZO_DIAS) +
+      (e.motivo === 'tarea_no_entregada' ? (e.ref.justificante_medico ? ', con justificante médico: sobre 10' : ', sin justificante: sobre 7') : '');
 
     // Lista blanca: es lo unico que puede ver la IA.
     var lo = { est: s.est, materia: s.materia, motivo: e.motivo, notas: notasMat, pendientes: pendientes, dia_plazo: plazo.dia };
@@ -169,7 +206,7 @@ function detectar(entrada) {
       fecha_inicio: hoy,
       fecha_limite: info ? '' : plazo.fecha_limite,
       dia_plazo: plazo.dia,
-      nota_maxima: e.motivo === 'entrega_tardia_olvido' ? 7 : 10,
+      nota_maxima: notaMax,
       nivel: 0,
       estado: info ? 'informativo' : (plazo.vencido ? 'vencido' : 'abierto'),
       propuesta: (!info && plazo.vencido) ? 'escalar' : 'ninguna',
@@ -204,22 +241,28 @@ function reevaluar(caso, ctx) {
   var nota = ctx.nota;
   var hayNota = nota !== undefined && nota !== null;
   var fechaEntrega = null;
-  var porOlvido = caso.motivo === 'entrega_tardia_olvido';
+  var esTarea = caso.motivo === 'tarea_no_entregada' || caso.motivo === 'entrega_tardia_olvido';
+  var justificante = !!caso.justificante_medico || !!_evidenciaDe(caso).justificante_medico;
   if (entrega) {
     if (typeof entrega === 'string') fechaEntrega = entrega;
-    else { fechaEntrega = entrega.fecha || hoy; if (entrega.por_olvido) porOlvido = true; }
+    else {
+      fechaEntrega = entrega.fecha || hoy;
+      if (entrega.justificante_medico) justificante = true;
+      if (entrega.por_olvido) justificante = false; // olvido nunca es justificante médico
+    }
   }
   var copia = {};
   Object.keys(caso).forEach(function (k) { copia[k] = caso[k]; });
 
-  // KB-R2: la entrega por olvido cuenta (con tope 7) solo si llega dentro de los 5 días hábiles.
+  // KB-R2: una tarea entregada dentro de los 5 días hábiles cuenta sobre 10 con justificante médico
+  // y sobre 7 sin él. Fuera de ese plazo no cuenta (con o sin justificante).
   var dentroVentana = fechaEntrega !== null && fechaEntrega <= caso.fecha_limite;
-  var conOlvido = dentroVentana && porOlvido;
+  var conTope = dentroVentana && esTarea && !justificante;
   var notaOk = hayNota && Number(nota) >= NOTA_MINIMA;
 
   if (dentroVentana || notaOk) {
-    if (hayNota) copia.nota_final = notaConTope(Number(nota), conOlvido);
-    if (conOlvido) copia.nota_maxima = 7;
+    if (hayNota) copia.nota_final = notaConTope(Number(nota), conTope);
+    if (dentroVentana && esTarea) { copia.nota_maxima = notaMaximaTarea(justificante); copia.justificante_medico = justificante; }
     copia.propuesta = 'recuperar';
     copia.actualizado = hoy;
     return { propuesta: 'recuperar', caso: copia };
@@ -239,5 +282,6 @@ function reevaluar(caso, ctx) {
 
 export {
   sumarDiasHabiles, diasHabilesEntre, esHabil, diaPlazo,
-  detectar, siguienteNivel, reevaluar, notaConTope
+  detectar, siguienteNivel, reevaluar, notaConTope,
+  notaMaximaTarea, calificarTareaTardia, NOTA_MAXIMA, NOTA_SIN_JUSTIFICANTE, PLAZO_DIAS
 };

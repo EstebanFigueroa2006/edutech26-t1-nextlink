@@ -160,3 +160,20 @@ export function irAlLogin() {
   avisarSesionVencida();
   window.location.reload();
 }
+
+// Tareas entregadas tarde (misma regla que src/reglas.mjs y la ficha KB-R2):
+// con justificante médico se califican sobre 10; sin justificante, sobre 7.
+// En los dos casos hay 5 días hábiles desde la fecha límite original para entregar.
+export const CALIFICACION_TARDIA = { conJustificante: 10, sinJustificante: 7, plazoDiasHabiles: 5 } as const;
+export const notaMaximaTarea = (justificanteMedico: boolean) =>
+  justificanteMedico ? CALIFICACION_TARDIA.conJustificante : CALIFICACION_TARDIA.sinJustificante;
+
+export function validarNotaTarea(d: { nota: number; justificanteMedico: boolean; dentroDelPlazo: boolean }): Revision & { notaFinal: number | null; notaMaxima: number } {
+  const errores: string[] = [];
+  const notaMaxima = notaMaximaTarea(d.justificanteMedico);
+  if (!Number.isFinite(d.nota) || d.nota < 0 || d.nota > 10) errores.push('La nota debe estar entre 0 y 10.');
+  if (!d.dentroDelPlazo)
+    errores.push(`La entrega llegó después de los ${CALIFICACION_TARDIA.plazoDiasHabiles} días hábiles: no se califica, con o sin justificante.`);
+  const notaFinal = errores.length ? null : Math.min(d.nota, notaMaxima);
+  return { ok: errores.length === 0, errores, largo: 0, notaFinal, notaMaxima };
+}

@@ -12,6 +12,8 @@ import {
   tomarPreguntaPendiente,
   validarBorrador,
   validarCodigoEstudiante,
+  notaMaximaTarea,
+  validarNotaTarea,
   validarPregunta,
 } from "@/lib/validaciones";
 
@@ -128,5 +130,26 @@ describe("trabajo pendiente al vencer la sesión", () => {
     guardarPreguntaPendiente("¿Quién está peor?");
     expect(tomarPreguntaPendiente()).toBe("¿Quién está peor?");
     expect(tomarPreguntaPendiente()).toBe("");
+  });
+});
+
+describe('tarea entregada tarde: justificante médico', () => {
+  it('con justificante se califica sobre 10; sin justificante, sobre 7', () => {
+    expect(notaMaximaTarea(true)).toBe(10);
+    expect(notaMaximaTarea(false)).toBe(7);
+    expect(validarNotaTarea({ nota: 9.5, justificanteMedico: true, dentroDelPlazo: true }).notaFinal).toBe(9.5);
+    expect(validarNotaTarea({ nota: 9.5, justificanteMedico: false, dentroDelPlazo: true }).notaFinal).toBe(7);
+    expect(validarNotaTarea({ nota: 6, justificanteMedico: false, dentroDelPlazo: true }).notaFinal).toBe(6);
+  });
+  it('fuera de los 5 días hábiles no se califica, con o sin justificante', () => {
+    for (const justificanteMedico of [true, false]) {
+      const r = validarNotaTarea({ nota: 8, justificanteMedico, dentroDelPlazo: false });
+      expect(r.ok).toBe(false);
+      expect(r.notaFinal).toBeNull();
+    }
+  });
+  it('rechaza notas fuera de 0 a 10', () => {
+    expect(validarNotaTarea({ nota: 11, justificanteMedico: true, dentroDelPlazo: true }).ok).toBe(false);
+    expect(validarNotaTarea({ nota: -1, justificanteMedico: false, dentroDelPlazo: true }).ok).toBe(false);
   });
 });

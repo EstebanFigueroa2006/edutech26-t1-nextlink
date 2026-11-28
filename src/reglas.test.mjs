@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   sumarDiasHabiles, diasHabilesEntre, esHabil, diaPlazo,
-  detectar, siguienteNivel, reevaluar, notaConTope
+  detectar, siguienteNivel, reevaluar, notaConTope,
+  notaMaximaTarea, calificarTareaTardia
 } from './reglas.mjs';
 
 const base = { curso: '9no EGB', paralelo: 'A', materia: 'Matemática' };
@@ -177,4 +178,69 @@ test('bloque pegable: sin imports, sin APIs de Node', () => {
   // se ejecuta aislado como en un nodo Code
   const f = new Function(bloque.replace(/^[^\n]*\n/, '') + '\n; return diaPlazo("2026-01-09","2026-01-15").dia;');
   assert.equal(f(), 4);
+});
+
+// Regla del colegio: con justificante médico la tarea se califica sobre 10; sin él, sobre 7.
+// En los dos casos hay 5 días hábiles desde la fecha límite original.
+test('notaMaximaTarea: 10 con justificante médico, 7 sin él', () => {
+  assert.equal(notaMaximaTarea(true), 10);
+  assert.equal(notaMaximaTarea(false), 7);
+  assert.equal(notaMaximaTarea(undefined), 7);
+});
+
+test('calificarTareaTardia: con justificante, dentro de 5 días hábiles -> sobre 10', () => {
+  // límite jueves 2026-01-08 -> 5 días hábiles = jueves 2026-01-15
+  const r = calificarTareaTardia({ fecha_limite: '2026-01-08', fecha_entrega: '2026-01-15', nota: 9.5, justificante_medico: true });
+  assert.equal(r.aceptada, true);
+  assert.equal(r.nota_maxima, 10);
+  assert.equal(r.nota_final, 9.5);
+  assert.equal(r.fecha_limite_entrega, '2026-01-15');
+  assert.equal(r.motivo, 'con_justificante_sobre_10');
+});
+
+test('calificarTareaTardia: sin justificante, dentro de 5 días hábiles -> tope 7', () => {
+  const r = calificarTareaTardia({ fecha_limite: '2026-01-08', fecha_entrega: '2026-01-12', nota: 9.5 });
+  assert.equal(r.aceptada, true);
+  assert.equal(r.nota_maxima, 7);
+  assert.equal(r.nota_final, 7);
+  assert.equal(calificarTareaTardia({ fecha_limite: '2026-01-08', fecha_entrega: '2026-01-12', nota: 6 }).nota_final, 6);
+});
+
+test('calificarTareaTardia: el plazo de 5 días hábiles es igual para ambos', () => {
+  for (const justificante_medico of [true, false]) {
+    const r = calificarTareaTardia({ fecha_limite: '2026-01-08', fecha_entrega: '2026-01-16', nota: 8, justificante_medico });
+    assert.equal(r.aceptada, false, `justificante=${justificante_medico}`);
+    assert.equal(r.nota_final, null);
+    assert.equal(r.motivo, 'fuera_de_plazo');
+  }
+});
+
+test('calificarTareaTardia: nota fuera de 0..10 es error', () => {
+  const r = calificarTareaTardia({ fecha_limite: '2026-01-08', fecha_entrega: '2026-01-09', nota: 11, justificante_medico: true });
+  assert.ok(r.error);
+  assert.equal(r.nota_final, null);
+});
+
+test('detectar: tarea no entregada guarda nota_maxima según justificante', () => {
+  const d = (justificante_medico) => detectar({ hoy: '2026-01-12', notas: [], faltas: [], casosExistentes: [],
+    tareas: [{ tarea_id: 'T1', est: 'E5', ...base, fecha_limite: '2026-01-08', estado: 'no_entregada', justificante_medico }] })[0];
+  assert.equal(d(true).nota_maxima, 10);
+  assert.match(d(true).explicacion, /justificante médico: sobre 10/);
+  assert.equal(d(false).nota_maxima, 7);
+  assert.match(d(false).explicacion, /sin justificante: sobre 7/);
+});
+
+test('reevaluar: entrega en plazo con justificante -> sobre 10; sin justificante -> tope 7', () => {
+  const con = reevaluar(caso(), { hoy: '2026-01-14', entrega: { fecha: '2026-01-14', justificante_medico: true }, nota: 9 });
+  assert.equal(con.propuesta, 'recuperar');
+  assert.equal(con.caso.nota_final, 9);
+  assert.equal(con.caso.nota_maxima, 10);
+  const sin = reevaluar(caso(), { hoy: '2026-01-14', entrega: '2026-01-14', nota: 9 });
+  assert.equal(sin.caso.nota_final, 7);
+  assert.equal(sin.caso.nota_maxima, 7);
+});
+
+test('reevaluar: con justificante fuera de los 5 días hábiles tampoco cuenta', () => {
+  const r = reevaluar(caso(), { hoy: '2026-01-19', entrega: { fecha: '2026-01-19', justificante_medico: true } });
+  assert.equal(r.propuesta, 'escalar');
 });
