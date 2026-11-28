@@ -1,10 +1,11 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useEffect, useMemo, useState } from 'react';
-import { AlertCircle, ChevronRight, Download, FilterX, MailCheck, MessageSquareReply, RotateCcw, Search, Sparkles, UsersRound } from 'lucide-react';
+import { AlertCircle, ChevronRight, Download, FileText, FilterX, MailCheck, MessageSquareReply, RotateCcw, Search, Sparkles, UsersRound } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { PageFooter, StatusBadge, useDrafts, useLive } from '@/components/nextlink/shell';
 import { ETAPAS, grupoNombre, NOTA_MINIMA } from '@/lib/nextlink';
 import { useEstudiantes, type EstudianteVista } from '@/lib/use-estudiantes';
+import { generarInforme, nombreInforme } from '@/lib/informe';
 import { aCsv, cumpleFiltros, estadoLabels, etapaDe, FILTROS_VACIOS, filtrosActivos, ordenar, plazoDe, plazoLabels, situacionDe, URGENTE_DIAS, type Filtros, type Orden } from '@/lib/estudiantes-filtros';
 
 export const Route = createFileRoute('/estudiantes')({
@@ -33,7 +34,8 @@ function EstudiantesPage() {
 }
 
 function ListaEstudiantes() {
-  const { grupos, estudiantes, cargando, error, notasError, reintentar } = useEstudiantes();
+  const { panel, grupos, estudiantes, cargando, error, notasError, reintentar } = useEstudiantes();
+  const { envios, historialListo } = useLive();
   const { drafts } = useDrafts();
   const [filtros, setFiltros] = useState<Filtros>(FILTROS_VACIOS);
   const [orden, setOrden] = useState<Orden>('urgencia');
@@ -57,16 +59,23 @@ function ListaEstudiantes() {
     { label: 'Recuperados', f: { estado: 'recovered' }, tono: 'rapido-verde' },
   ];
 
-  function exportar() {
-    const blob = new Blob(['﻿' + aCsv(visibles, grupos, conBorrador)], { type: 'text/csv;charset=utf-8' });
+  function descargar(contenido: string, tipo: string, nombre: string) {
+    const blob = new Blob(['﻿' + contenido], { type: `${tipo};charset=utf-8` });
     const url = URL.createObjectURL(blob); const a = document.createElement('a');
-    a.href = url; a.download = `estudiantes-${new Date().toISOString().slice(0, 10)}.csv`; a.click(); URL.revokeObjectURL(url);
+    a.href = url; a.download = nombre; a.click(); URL.revokeObjectURL(url);
+  }
+  function exportar() { descargar(aCsv(visibles, grupos, conBorrador), 'text/csv', `estudiantes-${new Date().toISOString().slice(0, 10)}.csv`); }
+  // Informe de rendimiento para Coordinación académica / Junta de Curso (RGLOEI arts. 23 y 24). Respeta los filtros activos.
+  function exportarInforme() {
+    const hoy = panel?.hoy ?? new Date().toISOString().slice(0, 10);
+    const txt = generarInforme({ docente: panel?.docente ?? '', hoy, quimestre: 1, lista: visibles, grupos, ...(historialListo ? { historial: envios } : {}) });
+    descargar(txt, 'text/plain', nombreInforme({ hoy, lista: visibles, grupos }));
   }
 
   return <>
     <div className="flex flex-wrap items-start justify-between gap-4">
       <div><h1 className="page-heading">Estudiantes</h1><p className="page-subtitle">Todos tus estudiantes, con su situación, etapa de seguimiento y plazos. Se aprueba con {NOTA_MINIMA}/10.</p></div>
-      <div className="flex gap-2"><Button variant="ghost" size="sm" onClick={reintentar} disabled={cargando}><RotateCcw />Actualizar</Button><Button variant="outline" size="sm" onClick={exportar} disabled={cargando || visibles.length === 0}><Download />Exportar CSV</Button></div>
+      <div className="flex flex-wrap gap-2"><Button variant="ghost" size="sm" onClick={reintentar} disabled={cargando}><RotateCcw />Actualizar</Button><Button variant="outline" size="sm" onClick={exportar} disabled={cargando || visibles.length === 0}><Download />Exportar CSV</Button><Button variant="outline" size="sm" onClick={exportarInforme} disabled={cargando || visibles.length === 0} title="Informe de rendimiento por curso y materia, con los filtros activos"><FileText />Informe para coordinación (.txt)</Button></div>
     </div>
 
     {(error || notasError) && <div role="alert" className="mt-4 flex flex-wrap items-center gap-2 text-xs text-destructive"><AlertCircle size={14} />{error || `No se pudieron leer las notas (${notasError}). Se muestran solo los casos abiertos.`}<Button variant="outline" size="sm" onClick={reintentar}><RotateCcw />Reintentar</Button></div>}

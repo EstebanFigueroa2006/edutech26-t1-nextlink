@@ -1,7 +1,7 @@
 import records from '@/data/students.json';
 import { getToken } from '@/lib/auth';
 const ENV = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
-const DEMO_LOCAL = ENV.VITE_NEXTLINK_DEMO === 'true';
+const DEMO_LOCAL = ENV['VITE_NEXTLINK_DEMO'] === 'true';
 export type Status = 'attention' | 'following' | 'recovered';
 export type Student = Omit<(typeof records)[number], 'status'> & { status: Status };
 export const students = records as Student[];

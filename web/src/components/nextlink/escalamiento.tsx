@@ -13,7 +13,7 @@ import {
 const labels = { coordinacion: 'Coordinación de área', dece: 'DECE' };
 
 export function Escalamiento({ est, casoId, grupoId, cerrado = false }: {
-  est: string; casoId?: string; grupoId?: number; cerrado?: boolean;
+  est: string; casoId?: string | undefined; grupoId?: number | undefined; cerrado?: boolean;
 }) {
   const { live, reloadPanel } = useLive();
   const [abiertoDemo, setAbiertoDemo] = useState(false);

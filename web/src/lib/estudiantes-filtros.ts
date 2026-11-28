@@ -20,7 +20,7 @@ export const URGENTE_DIAS = 2;
 export const estadoLabels: Record<Clasificacion, string> = { attention: 'Necesita atención', following: 'En seguimiento', recovered: 'Recuperado', ok: 'Al día' };
 export const plazoLabels: Record<Plazo, string> = { vencido: 'Plazo vencido', urgente: `Vence en ${URGENTE_DIAS} días o menos`, en_plazo: 'En plazo', sin_plazo: 'Sin plazo abierto' };
 
-const casoAbierto = (e: EstudianteVista) => (e.caso?.estado === 'ABIERTO' ? e.caso : undefined);
+export const casoAbierto = (e: EstudianteVista) => (e.caso?.estado === 'ABIERTO' ? e.caso : undefined);
 
 export function plazoDe(e: EstudianteVista): Plazo {
   const c = casoAbierto(e);
