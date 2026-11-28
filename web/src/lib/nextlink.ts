@@ -1,5 +1,7 @@
 import records from '@/data/students.json';
 import { getToken } from '@/lib/auth';
+const ENV = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
+const DEMO_LOCAL = ENV.VITE_NEXTLINK_DEMO === 'true';
 export type Status = 'attention' | 'following' | 'recovered';
 export type Student = Omit<(typeof records)[number], 'status'> & { status: Status };
 export const students = records as Student[];
@@ -8,7 +10,7 @@ export const subjects = ['Matemática', 'Lengua', 'Ciencias', 'Sociales', 'Ingl�
 export const stats = { attention: students.filter(s => s.status === 'attention').length, following: students.filter(s => s.status === 'following').length, recovered: students.filter(s => s.status === 'recovered').length };
 // URLs públicas de webhook; nunca colocar claves ni credenciales aquí.
 // WEBHOOK_CHAT_URL: URL del Chat Trigger de W-agente-web (opción "Embedded Chat").
-export const WEBHOOK_CHAT_URL: string = 'https://nextlink.app.n8n.cloud/webhook/2d72bf99-5627-4d3f-91b4-7e7610c5dca6/chat';
+export const WEBHOOK_CHAT_URL: string = DEMO_LOCAL ? '' : 'https://nextlink.app.n8n.cloud/webhook/2d72bf99-5627-4d3f-91b4-7e7610c5dca6/chat';
 // El agente puede tardar: consulta datos y la base de conocimiento antes de responder.
 // Primera consulta del día: Azure SQL despierta en ~60 s y el agente suma su razonamiento.
 export const CHAT_TIMEOUT_MS = 120000;
@@ -57,8 +59,7 @@ export type Draft = { id: string; code: string; recipient: string; reason: strin
 // panel y detalle leen la base Azure SQL (api.Panel, api.DetalleCaso). La web nunca se conecta a SQL.
 // borradores, aprobar, editar, descartar y revisar usan SW-borradores y SW-revision.
 // Se puede cambiar con la variable de entorno VITE_N8N_API_URL. Vacía = modo demostración local.
-const ENV = (import.meta as unknown as { env?: Record<string, string | undefined> }).env ?? {};
-export const WEBHOOK_API_URL: string = ENV['VITE_N8N_API_URL'] ?? 'https://nextlink.app.n8n.cloud/webhook/sd/web';
+export const WEBHOOK_API_URL: string = DEMO_LOCAL ? '' : ENV['VITE_N8N_API_URL'] ?? 'https://nextlink.app.n8n.cloud/webhook/sd/web';
 // Azure SQL serverless tarda ~60 s en despertar en la primera consulta.
 export const API_TIMEOUT_MS = 90000;
 // SW-revision razona cada estudiante con IA (unos 10 s por estudiante).
@@ -104,11 +105,11 @@ export function casoMotivo(c: Caso): string {
   const plazo = c.vencido ? 'plazo vencido' : c.dias_habiles_restantes !== null ? `quedan ${c.dias_habiles_restantes} días hábiles` : '';
   const partes = c.tipo === 'NOTA_BAJA' ? [`${String(c.nota ?? '').replace('.', ',')} en ${c.materia ?? 'la materia'}`]
     : c.tipo === 'SIN_ENTREGA' ? [`Tarea sin entregar${c.tarea ? `: ${c.tarea}` : ''}`, `debía entregarse el ${fecha(c.fecha_origen)}`]
-    : c.tipo === 'FALTA' ? [`Falta del ${fecha(c.fecha_origen)}`] : [c.tipo];
+    : c.tipo === 'FALTA' ? [`Falta del ${fecha(c.fecha_origen)}`] : [tipoLabels[c.tipo] ?? c.tipo];
   return [...partes, plazo, `etapa ${ETAPAS[c.etapa_id - 1] ?? c.etapa}`].filter(Boolean).join(' · ');
 }
-export const accionLabels: Record<string, string> = { ABIERTO: 'Caso abierto', CERRADO: 'Caso cerrado', ESCALADO: 'Caso escalado', APROBADO: 'Mensaje aprobado', ENVIADO: 'Mensaje enviado' };
-export const tipoLabels: Record<string, string> = { NOTA_BAJA: 'Nota baja', SIN_ENTREGA: 'Tarea sin entregar', FALTA: 'Falta' };
+export const accionLabels: Record<string, string> = { ABIERTO: 'Caso abierto', CERRADO: 'Caso cerrado', ESCALADO: 'Caso escalado', ESCALAMIENTO_WEB: 'Escalamiento confirmado', FALLO: 'Envío fallido', SIMULADO: 'Envío simulado', APROBADO: 'Mensaje aprobado', ENVIADO: 'Mensaje enviado' };
+export const tipoLabels: Record<string, string> = { MANUAL: 'Seguimiento iniciado por el docente', NOTA_BAJA: 'Nota baja', SIN_ENTREGA: 'Tarea sin entregar', FALTA: 'Falta' };
 
 type BorradorN8n = { id: string; est: string; curso?: string; estado?: string; destinatario?: string; asunto?: string; mensaje?: string; siguiente_paso?: string; razonamiento?: string; citas?: string; plan?: string };
 const destinoLabels: Record<string, string> = { padre: 'Representante', estudiante: 'Estudiante', mentoria: 'Mentoría', coordinacion: 'Coordinación académica', ninguno: 'Decisión del docente' };
@@ -123,7 +124,7 @@ export async function fetchDrafts(): Promise<Draft[]> {
 // Solo el botón "Aprobar y enviar" llama con approved = true. n8n vuelve a exigir la confirmación en código.
 export async function decideDraft(draft: Draft, accion: 'aprobar' | 'editar' | 'descartar', approved = false) {
   if (accion === 'aprobar' && !approved) throw new Error('Se requiere aprobación docente');
-  return callApi<{ envios?: { est: string; estado: string }[] }>(accion, { est: draft.code, texto: draft.text, ...(accion === 'aprobar' ? { aprobado: true } : {}) });
+  return callApi<{ envios?: { est: string; estado: string; resultado?: string }[] }>(accion, { est: draft.code, texto: draft.text, ...(accion === 'aprobar' ? { aprobado: true } : {}) });
 }
 export function runRevision(cantidad = 3) { return callApi<{ total?: number }>('revisar', { cantidad }, REVISION_TIMEOUT_MS); }
 export const initialDrafts: Draft[] = [

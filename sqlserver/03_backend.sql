@@ -88,9 +88,12 @@ BEGIN
     SELECT c.CasoId, c.GrupoId, c.MatriculaId, est.Codigo AS EstudianteCodigo, est.Nombre,
         c.Tipo, c.Estado, etapa.Nombre AS Etapa, c.EtapaId, mat.Nombre AS Materia,
         n.Nota, t.Titulo AS Tarea, c.FechaOrigen, c.FechaLimite, c.MotivoCierre,
-        CASE WHEN c.Estado = 'ABIERTO' THEN dbo.DiasHabilesRestantes(@Hoy, c.FechaLimite) END AS DiasHabilesRestantes,
-        CONVERT(bit, CASE WHEN c.Estado = 'ABIERTO' AND @Hoy > c.FechaLimite THEN 1 ELSE 0 END) AS Vencido
+        CASE WHEN c.Estado = 'ABIERTO' THEN dbo.DiasHabilesRestantes(reloj.HoyCaso, c.FechaLimite) END AS DiasHabilesRestantes,
+        CONVERT(bit, CASE WHEN c.Estado = 'ABIERTO' AND reloj.HoyCaso > c.FechaLimite THEN 1 ELSE 0 END) AS Vencido
     FROM dbo.CasoDocente c
+    CROSS APPLY (VALUES (CASE WHEN c.Tipo = 'MANUAL'
+        THEN CONVERT(date, SYSUTCDATETIME() AT TIME ZONE 'UTC' AT TIME ZONE 'SA Pacific Standard Time')
+        ELSE @Hoy END)) reloj(HoyCaso)
     JOIN dbo.Matricula ma ON ma.MatriculaId = c.MatriculaId
     JOIN dbo.Estudiante est ON est.Codigo = ma.EstudianteCodigo
     JOIN dbo.Etapa etapa ON etapa.EtapaId = c.EtapaId

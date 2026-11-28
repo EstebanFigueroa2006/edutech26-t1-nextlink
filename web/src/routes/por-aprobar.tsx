@@ -6,6 +6,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { PageFooter, handleApiError, useDrafts, useLive } from '@/components/nextlink/shell';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { decideDraft, runRevision, type Draft } from '@/lib/nextlink';
+import { registrarEtapaDemo } from '@/lib/escalamiento';
 import { LIMITES, esRepresentante, guardarEdicion, irAlLogin, sesionVencida, validarBorrador } from '@/lib/validaciones';
 export const Route=createFileRoute('/por-aprobar')({head:()=>({meta:[{title:'Por aprobar · NextLink'},{name:'description',content:'Revisa, edita y aprueba los mensajes antes de enviarlos a estudiantes y representantes.'},{property:'og:title',content:'Mensajes por aprobar · NextLink'},{property:'og:description',content:'La IA nunca envía nada sin tu aprobación.'},{property:'og:type',content:'website'},{name:'twitter:card',content:'summary_large_image'}]}),component:Approvals});
 function Approvals(){const {drafts,setDrafts}=useDrafts();const {live,draftsLoading,reloadDrafts}=useLive();const [notice,setNotice]=useState('');const [busy,setBusy]=useState<string|null>(null);const [porConfirmar,setPorConfirmar]=useState<Draft|null>(null);
@@ -22,7 +23,12 @@ function Approvals(){const {drafts,setDrafts}=useDrafts();const {live,draftsLoad
   try{
    // Única llamada que aprueba: el clic del docente en "Aprobar y enviar". Sin n8n, solo se simula.
    let estado='simulado';
-   if(!demoMode){const r=await decideDraft(draft,'aprobar',true);estado=r.envios?.[0]?.estado??'simulado';}
+   if(!demoMode){
+    const r=await decideDraft(draft,'aprobar',true);
+    const envio=r.envios?.find(e=>e.est===draft.code);
+    if(envio?.estado!=='enviado'&&envio?.estado!=='simulado') throw new Error(envio?.resultado||'n8n no confirmó el envío.');
+    estado=envio.estado;
+   }else if(esRepresentante(draft.recipient)){registrarEtapaDemo(draft.code,'representante');}
    setDrafts(d=>d.filter(x=>x.id!==draft.id));guardarEdicion(draft.id,null);
    setNotice(demoMode?`Aprobación simulada para ${draft.recipient}. No se envió ningún mensaje real.`:estado==='enviado'?`Mensaje para ${draft.recipient} enviado por correo a la dirección de prueba y registrado.`:`Mensaje para ${draft.recipient} aprobado y registrado como simulado (el correo de prueba no está conectado).`);
   }catch(e){

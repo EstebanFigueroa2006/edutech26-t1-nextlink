@@ -64,7 +64,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// El docente SIEMPRE sale de la sesión, nunca del navegador.\n// Todo valor que entra a SQL se valida con una expresión estricta (sin texto libre).\nconst b = $('API web').first().json.body || {};\nconst ahora = Date.now();\nconst fila = $input.all().map(i => i.json).find(r => r.token_hash && r.docente && Date.parse(r.expira) > ahora);\nif (!fila) return [{ json: { ruta: 'error', respuesta: { ok: false, error: 'sesion', mensaje: 'Tu sesión venció. Vuelve a iniciar sesión.' } } }];\nconst docente = String(fila.docente).toUpperCase();\nif (!/^DOC-\\d{2}$/.test(docente)) return [{ json: { ruta: 'error', respuesta: { ok: false, error: 'sesion', mensaje: 'Sesión no válida.' } } }];\n// Reloj de la demo: la base trae los casos de la demo al 10 de noviembre de 2025.\nconst hoy = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(b.hoy || '')) ? String(b.hoy) : '2025-11-10';\nconst accion = String(b.accion || '').toLowerCase();\nconst est = /^EST-\\d{3}$/.test(String(b.est || '').toUpperCase()) ? String(b.est).toUpperCase() : '';\nconst base = { docente, nombre: fila.nombre || '', hoy };\nif (accion === 'panel') {\n  return [{ json: { ...base, ruta: 'panel', sql: \"EXEC api.Panel @Docente = '\" + docente + \"', @Hoy = '\" + hoy + \"';\" } }];\n}\nif (accion === 'detalle') {\n  const casoId = String(b.caso_id || '');\n  if (!/^\\d{1,12}$/.test(casoId)) return [{ json: { ruta: 'error', respuesta: { ok: false, error: 'caso_id no válido' } } }];\n  return [{ json: { ...base, ruta: 'detalle', caso_id: casoId, sql: \"EXEC api.DetalleCaso @Docente = '\" + docente + \"', @CasoId = \" + casoId + \";\" } }];\n}\nif (accion === 'borradores') return [{ json: { ...base, ruta: 'borradores' } }];\nif (['aprobar', 'editar', 'descartar'].includes(accion)) {\n  if (!est) return [{ json: { ruta: 'error', respuesta: { ok: false, error: 'Falta el código EST-### del borrador.' } } }];\n  const texto = String(b.texto || '').slice(0, 4000);\n  // aprobar: solo llega aquí cuando el docente pulsa \"Aprobar y enviar\" en la web.\n  // Ese clic es su confirmación explícita; SW-borradores vuelve a exigir «confirmo» en código.\n  return [{ json: { ...base, ruta: 'decidir', accion, est, texto, chatInput: accion === 'aprobar' && b.aprobado === true ? 'confirmo' : '' } }];\n}\nif (accion === 'revisar') {\n  const cantidad = Math.min(Math.max(parseInt(b.cantidad, 10) || 3, 1), 5);\n  return [{ json: { ...base, ruta: 'revisar', cantidad: String(cantidad), est } }];\n}\nreturn [{ json: { ruta: 'error', respuesta: { ok: false, error: 'Acción no válida. Usa panel, detalle, borradores, aprobar, editar, descartar o revisar.' } } }];"
+        "jsCode": "// El docente SIEMPRE sale de la sesión, nunca del navegador.\n// Todo valor que entra a SQL se valida con una expresión estricta (sin texto libre).\nconst b = $('API web').first().json.body || {};\nconst ahora = Date.now();\nconst fila = $input.all().map(i => i.json).find(r => r.token_hash && r.docente && Date.parse(r.expira) > ahora);\nif (!fila) return [{ json: { ruta: 'error', respuesta: { ok: false, error: 'sesion', mensaje: 'Tu sesión venció. Vuelve a iniciar sesión.' } } }];\nconst docente = String(fila.docente).toUpperCase();\nif (!/^DOC-\\d{2}$/.test(docente)) return [{ json: { ruta: 'error', respuesta: { ok: false, error: 'sesion', mensaje: 'Sesión no válida.' } } }];\n// Reloj de la demo: la base trae los casos de la demo al 10 de noviembre de 2025.\nconst hoy = /^\\d{4}-\\d{2}-\\d{2}$/.test(String(b.hoy || '')) ? String(b.hoy) : '2025-11-10';\nconst accion = String(b.accion || '').toLowerCase();\nconst est = /^EST-\\d{3}$/.test(String(b.est || '').toUpperCase()) ? String(b.est).toUpperCase() : '';\nconst base = { docente, nombre: fila.nombre || '', hoy };\nif (accion === 'abrir_caso') {\n  const grupo = String(b.grupo_id ?? '');\n  if (!est || !/^[1-9][0-9]{0,8}$/.test(grupo)) {\n    return [{ json: { ruta: 'error', respuesta: { ok: false, error: 'Selecciona un estudiante y un grupo válidos.' } } }];\n  }\n  return [{ json: { ...base, ruta: 'escalamiento', abrirCaso: true, grupo, est } }];\n}\nif (accion === 'estado_escalamiento' || accion === 'escalar') {\n  const casoId = String(b.caso_id || '');\n  const destino = { coordinacion: 3, dece: 5 }[String(b.destino || '')];\n  if (!/^[0-9]{1,12}$/.test(casoId) || !est ||\n      (accion === 'escalar' && (b.confirmado !== true || b.sin_mejoria !== true || ![3, 5].includes(destino)))) {\n    return [{ json: { ruta: 'error', respuesta: { ok: false, error: 'Selecciona un caso válido y confirma que sigue sin mejoría.' } } }];\n  }\n  return [{ json: { ...base, ruta: 'escalamiento', caso_id: casoId, est,\n    destino: accion === 'escalar' ? destino : null } }];\n}\nif (accion === 'panel') {\n  return [{ json: { ...base, ruta: 'panel', sql: \"EXEC api.Panel @Docente = '\" + docente + \"', @Hoy = '\" + hoy + \"';\" } }];\n}\nif (accion === 'detalle') {\n  const casoId = String(b.caso_id || '');\n  if (!/^\\d{1,12}$/.test(casoId)) return [{ json: { ruta: 'error', respuesta: { ok: false, error: 'caso_id no válido' } } }];\n  return [{ json: { ...base, ruta: 'detalle', caso_id: casoId, sql: \"EXEC api.DetalleCaso @Docente = '\" + docente + \"', @CasoId = \" + casoId + \";\" } }];\n}\nif (accion === 'borradores') return [{ json: { ...base, ruta: 'borradores' } }];\nif (['aprobar', 'editar', 'descartar'].includes(accion)) {\n  if (!est) return [{ json: { ruta: 'error', respuesta: { ok: false, error: 'Falta el código EST-### del borrador.' } } }];\n  const texto = String(b.texto || '').slice(0, 4000);\n  // aprobar: solo llega aquí cuando el docente pulsa \"Aprobar y enviar\" en la web.\n  // Ese clic es su confirmación explícita; SW-borradores vuelve a exigir «confirmo» en código.\n  return [{ json: { ...base, ruta: 'decidir', accion, est, texto, chatInput: accion === 'aprobar' && b.aprobado === true ? 'confirmo' : '' } }];\n}\nif (accion === 'revisar') {\n  const cantidad = Math.min(Math.max(parseInt(b.cantidad, 10) || 3, 1), 5);\n  return [{ json: { ...base, ruta: 'revisar', cantidad: String(cantidad), est } }];\n}\nreturn [{ json: { ruta: 'error', respuesta: { ok: false, error: 'Acción no válida. Usa panel, detalle, borradores, aprobar, editar, descartar o revisar.' } } }];"
       },
       "id": "a48be752-b9ea-49b9-9f11-040cb2764e7b",
       "name": "Validar y elegir acción",
@@ -179,6 +179,27 @@
                       "operation": "equals"
                     },
                     "rightValue": "revisar"
+                  }
+                ],
+                "combinator": "and"
+              }
+            },
+            {
+              "conditions": {
+                "options": {
+                  "caseSensitive": true,
+                  "leftValue": "",
+                  "typeValidation": "strict",
+                  "version": 1
+                },
+                "conditions": [
+                  {
+                    "leftValue": "={{ $json.ruta }}",
+                    "operator": {
+                      "type": "string",
+                      "operation": "equals"
+                    },
+                    "rightValue": "escalamiento"
                   }
                 ],
                 "combinator": "and"
@@ -517,6 +538,306 @@
         1344,
         944
       ]
+    },
+    {
+      "parameters": {
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "mode": "name",
+          "value": "nl_envios"
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "docente",
+              "condition": "eq",
+              "keyValue": "={{ $json.docente }}"
+            },
+            {
+              "keyName": "est",
+              "condition": "eq",
+              "keyValue": "={{ $json.est }}"
+            },
+            {
+              "keyName": "destinatario",
+              "condition": "eq",
+              "keyValue": "padre"
+            },
+            {
+              "keyName": "estado",
+              "condition": "eq",
+              "keyValue": "enviado"
+            }
+          ]
+        },
+        "returnAll": true
+      },
+      "id": "cdcd0999-70ac-4c66-865e-156b3506a2ec",
+      "name": "Leer avisos al representante",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1.1,
+      "position": [
+        880,
+        992
+      ],
+      "alwaysOutputData": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const v = $('Validar y elegir acción').first().json;\nif (v.abrirCaso) return [{ json: { sql: \"EXEC api.AbrirCasoWeb @Docente='\" + v.docente\n  + \"', @Est='\" + v.est + \"', @GrupoId=\" + v.grupo } }];\nconst fechas = $input.all().map(i => Date.parse(i.json.ts)).filter(Number.isFinite);\nconst ultima = fechas.length ? new Date(Math.max(...fechas)).toISOString().slice(0, -1) : null;\nconst inicial = ultima ? \"'\" + ultima + \"'\" : 'NULL';\nreturn [{ json: { sql: \"EXEC api.EscalamientoWeb @Docente='\" + v.docente + \"', @CasoId=\" + v.caso_id\n  + \", @Est='\" + v.est + \"', @RepresentanteUtc=\" + inicial + \", @Destino=\" + (v.destino ?? 'NULL') } }];"
+      },
+      "id": "6f32ff6c-5596-4346-9345-1b10239af4e6",
+      "name": "Comprobar caso y aviso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1104,
+        992
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}",
+        "options": {}
+      },
+      "id": "9e587a03-1a24-4c85-87a0-98cbac993f60",
+      "name": "Azure SQL · Escalamiento",
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.2,
+      "position": [
+        1328,
+        992
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "microsoftSql": {
+          "id": "nksHAG3rIKNoBGn1",
+          "name": "Azure SQL NextLink"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const v = $('Validar y elegir acción').first().json;\nconst r = $input.first().json;\nif (v.abrirCaso) {\n  return [{ json: r.CasoAbierto && !r.error\n    ? { ok: true, caso_id: String(r.CasoAbierto) }\n    : { ok: false, error: 'No se pudo abrir el caso. Verifica que el estudiante esté en tu grupo y que el servicio esté actualizado.' } }];\n}\nif (r.error || !Object.hasOwn(r, 'Siguiente')) {\n  return [{ json: { ok: false, error: 'No se pudo comprobar el estado del seguimiento.' } }];\n}\nconst disponible = r.Siguiente === 3 ? 'coordinacion' : r.Siguiente === 5 ? 'dece' : null;\nif (!v.destino) {\n  return [{ json: { ok: true, disponible, etapa: r.EtapaActual, despacho_pendiente: Boolean(r.DespachoPendiente) } }];\n}\nif (!r.MensajeId || !r.Token || !disponible) {\n  return [{ json: { ok: false, error: 'Este paso ya está en curso o todavía no está disponible.' } }];\n}\nreturn [{ json: { enviar: true, mensaje_id: r.MensajeId, token: r.Token, docente: v.docente,\n  est: v.est, destinatario: disponible, texto: r.Texto, chatInput: 'confirmo' } }];"
+      },
+      "id": "20b7f78f-0b5b-4131-bd0b-027dce5422c5",
+      "name": "Preparar escalamiento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1552,
+        992
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c0c9f61c-3276-4c1d-a3ea-a979d0cf6bab",
+              "leftValue": "={{ $json.enviar === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "c9131894-cd37-4dca-9699-601b2ab6c885",
+      "name": "¿Hay escalamiento aprobado?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        1776,
+        992
+      ]
+    },
+    {
+      "id": "08033eaa-ea11-43bc-9603-2a984f30d515",
+      "name": "Enviar escalamiento",
+      "type": "n8n-nodes-base.executeWorkflow",
+      "typeVersion": 1.4,
+      "position": [
+        2000,
+        928
+      ],
+      "parameters": {
+        "source": "database",
+        "workflowId": {
+          "__rl": true,
+          "mode": "list",
+          "value": "ADtuMb229E6VDwto",
+          "cachedResultName": "SW-enviar"
+        },
+        "workflowInputs": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "docente": "={{ $json.docente }}",
+            "est": "={{ $json.est }}",
+            "destinatario": "={{ $json.destinatario }}",
+            "texto": "={{ $json.texto }}",
+            "chatInput": "={{ $json.chatInput }}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "docente",
+              "displayName": "docente",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "est",
+              "displayName": "est",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "destinatario",
+              "displayName": "destinatario",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "texto",
+              "displayName": "texto",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            },
+            {
+              "id": "chatInput",
+              "displayName": "chatInput",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "canBeUsedToMatch": true,
+              "type": "string",
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "mode": "each",
+        "options": {
+          "waitForSubWorkflow": true
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const v = $('Validar y elegir acción').first().json;\nconst pedido = $('Preparar escalamiento').first().json;\nconst r = $input.first().json;\nconst resultado = r.estado === 'enviado' && r.ok === true ? 'ENVIADO'\n  : r.estado === 'simulado' && r.ok === true ? 'SIMULADO'\n  : r.ok === false && !r.estado ? 'FALLO' : null;\nconst mensajeId = String(pedido.mensaje_id);\nconst token = String(pedido.token).trim();\nif (!resultado || !/^\\d{1,19}$/.test(mensajeId) || !/^[0-9a-f-]{36}$/i.test(token)) {\n  return [{ json: { ok: false, error: 'No se pudo confirmar el despacho. Revisa la bitácora antes de intentar otro envío.' } }];\n}\nreturn [{ json: { sql: \"EXEC api.FinalizarEscalamientoWeb @Docente='\" + v.docente + \"', @CasoId=\" + v.caso_id\n  + \", @MensajeId=\" + mensajeId + \", @Token='\" + token + \"', @Resultado='\" + resultado + \"'\" } }];"
+      },
+      "id": "a8f41404-0b86-4c33-bac2-0604fe974c0e",
+      "name": "Comprobar despacho",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2224,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "c0c9f61c-3276-4c1d-a3ea-a979d0cf6bab",
+              "leftValue": "={{ Boolean($json.sql) }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "30bf1769-59f1-4890-9d97-9c332d4504f7",
+      "name": "¿Hay resultado de despacho?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [
+        2448,
+        928
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "executeQuery",
+        "query": "{{ $json.sql }}",
+        "options": {}
+      },
+      "id": "31786cad-00e5-46a8-a4bd-c0d9c2bffc62",
+      "name": "Azure SQL · Registrar escalamiento",
+      "type": "n8n-nodes-base.microsoftSql",
+      "typeVersion": 1.2,
+      "position": [
+        2672,
+        864
+      ],
+      "alwaysOutputData": true,
+      "credentials": {
+        "microsoftSql": {
+          "id": "nksHAG3rIKNoBGn1",
+          "name": "Azure SQL NextLink"
+        }
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nif (r.Resultado === 'ENVIADO') return [{ json: { ok: true, estado: 'enviado' } }];\nif (r.Resultado === 'SIMULADO') return [{ json: { ok: true, estado: 'simulado' } }];\nif (r.Resultado === 'FALLO') return [{ json: { ok: false, error: 'El correo no se envió. El seguimiento sigue en la misma etapa.' } }];\nreturn [{ json: { ok: false, error: 'No se pudo registrar el despacho. Revisa la bitácora antes de intentar otro envío.' } }];"
+      },
+      "id": "52750900-f523-4610-8bd4-cc10a18492ab",
+      "name": "Formato escalamiento",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        2896,
+        864
+      ]
     }
   ],
   "pinData": {},
@@ -598,6 +919,13 @@
         [
           {
             "node": "SW-revision",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Leer avisos al representante",
             "type": "main",
             "index": 0
           }
@@ -711,6 +1039,130 @@
       ]
     },
     "Formato error": {
+      "main": [
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Leer avisos al representante": {
+      "main": [
+        [
+          {
+            "node": "Comprobar caso y aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comprobar caso y aviso": {
+      "main": [
+        [
+          {
+            "node": "Azure SQL · Escalamiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Azure SQL · Escalamiento": {
+      "main": [
+        [
+          {
+            "node": "Preparar escalamiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar escalamiento": {
+      "main": [
+        [
+          {
+            "node": "¿Hay escalamiento aprobado?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay escalamiento aprobado?": {
+      "main": [
+        [
+          {
+            "node": "Enviar escalamiento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Enviar escalamiento": {
+      "main": [
+        [
+          {
+            "node": "Comprobar despacho",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Comprobar despacho": {
+      "main": [
+        [
+          {
+            "node": "¿Hay resultado de despacho?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿Hay resultado de despacho?": {
+      "main": [
+        [
+          {
+            "node": "Azure SQL · Registrar escalamiento",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Responder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Azure SQL · Registrar escalamiento": {
+      "main": [
+        [
+          {
+            "node": "Formato escalamiento",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Formato escalamiento": {
       "main": [
         [
           {

@@ -115,7 +115,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// SW-enviar · Candado 2: el estudiante tiene que ser del docente. Y arma el mensaje final.\nconst d = $('Revisar confirmación').first().json;\nconst filas = $('Buscar estudiante').all().map(i => i.json).filter(r => r.est === d.est && r.docente === d.docente);\nif (!filas.length) return [{ json: { pasa: false, error: `${d.est} no está en los cursos de ${d.docente}. No envié nada.` } }];\nconst r = filas[0];\nconst NOMBRE = { estudiante: 'Estudiante', mentoria: 'Mentoría', coordinacion: 'Coordinación académica', padre: 'Padre o representante', dece: 'DECE' };\nlet texto = d.texto;\nif (d.destinatario === 'dece') {\n  // Plantilla neutra fija (la IA NO redacta lo del DECE). Sin datos sensibles.\n  texto = `Estimado equipo DECE: el/la docente ${d.docente} solicita una reunión para revisar el seguimiento académico de ${d.est} (${r.curso} ${r.paralelo}, ${r.materia}). ` +\n    `El caso ya pasó por los niveles docente, mentoría, coordinación académica y padre/representante. ` +\n    `Por favor, coordinen una fecha. Este mensaje no incluye información sensible.`;\n}\nconst mensaje = `🔔 NextLink · DEMO con datos ficticios\\nPara: ${NOMBRE[d.destinatario]} de ${d.est}\\n\\n${texto}\\n\\n— Enviado por ${d.docente}, con su confirmación.`;\nreturn [{ json: { pasa: true, docente: d.docente, est: d.est, destinatario: d.destinatario, texto, mensaje } }];\n"
+        "jsCode": "// SW-enviar · Candado 2: el estudiante tiene que ser del docente. Y arma el mensaje final.\nconst d = $('Revisar confirmación').first().json;\nconst filas = $('Buscar estudiante').all().map(i => i.json).filter(r => r.est === d.est && r.docente === d.docente);\nif (!filas.length) return [{ json: { pasa: false, error: `${d.est} no está en los cursos de ${d.docente}. No envié nada.` } }];\nconst r = filas[0];\nconst NOMBRE = { estudiante: 'Estudiante', mentoria: 'Mentoría', coordinacion: 'Coordinación académica', padre: 'Padre o representante', dece: 'DECE' };\nlet texto = d.texto;\nif (d.destinatario === 'dece') {\n  // Plantilla neutra fija (la IA NO redacta lo del DECE). Sin datos sensibles.\n  texto = `Estimado equipo DECE: el/la docente ${d.docente} solicita una reunión para revisar el seguimiento académico de ${d.est} (${r.curso} ${r.paralelo}, ${r.materia}). ` +\n    `El docente solicita revisar el caso por el canal institucional. ` +\n    `Por favor, coordinen una fecha. Este mensaje no incluye información sensible.`;\n}\nconst mensaje = `🔔 NextLink · DEMO con datos ficticios\\nPara: ${NOMBRE[d.destinatario]} de ${d.est}\\n\\n${texto}\\n\\n— Enviado por ${d.docente}, con su confirmación.`;\nreturn [{ json: { pasa: true, docente: d.docente, est: d.est, destinatario: d.destinatario, texto, mensaje } }];\n"
       },
       "id": "e1850487-8272-4e53-a756-19a8b018367f",
       "name": "Revisar estudiante",
@@ -162,7 +162,7 @@
     },
     {
       "parameters": {
-        "jsCode": "// Arma la fila para la bitácora nl_envios.\nconst d = $('Revisar estudiante').first().json;\nconst t = $input.first().json;\nconst enviado = !t.error && t.id !== undefined && Array.isArray(t.labelIds);\nreturn [{ json: { ts: new Date().toISOString(), docente: d.docente, est: d.est, destinatario: d.destinatario, texto: d.texto, canal: 'correo', estado: enviado ? 'enviado' : 'simulado' } }];\n"
+        "jsCode": "// Arma la fila para la bitácora nl_envios.\nconst d = $('Revisar estudiante').first().json;\nconst t = $input.first().json;\nconst configurado = Boolean($('Preparar correo').first().json.para);\nconst enviado = configurado && !t.error && typeof t.id === 'string' && t.id.length > 0;\nreturn [{ json: { ts: new Date().toISOString(), docente: d.docente, est: d.est, destinatario: d.destinatario, texto: d.texto, canal: 'correo', estado: enviado ? 'enviado' : configurado ? 'fallo' : 'simulado' } }];\n"
       },
       "id": "c9f89965-ce88-4d47-9b34-44ccd01c6df9",
       "name": "Fila para bitácora",
@@ -272,7 +272,7 @@
     },
     {
       "parameters": {
-        "jsCode": "const f = $('Fila para bitácora').first().json;\nreturn [{ json: { ok: true, estado: f.estado, canal: 'correo', est: f.est, destinatario: f.destinatario,\n  nota: f.estado === 'enviado' ? 'Correo enviado (a la dirección de prueba) y registrado.' : 'Gmail no está conectado o no hay dirección de prueba: quedó registrado como simulado.' } }];\n"
+        "jsCode": "const f = $('Fila para bitácora').first().json;\nreturn [{ json: { ok: f.estado !== 'fallo', ...(f.estado === 'fallo' ? { error: 'Gmail no confirmó el envío.' } : {}), estado: f.estado, canal: 'correo', est: f.est, destinatario: f.destinatario,\n  nota: f.estado === 'enviado' ? 'Correo enviado (a la dirección de prueba) y registrado.' : f.estado === 'simulado' ? 'No hay dirección de prueba: quedó registrado como simulado.' : 'Gmail no confirmó el envío.' } }];\n"
       },
       "id": "46fbacf3-569c-402e-b8a7-336cbce30f99",
       "name": "Respuesta OK",
