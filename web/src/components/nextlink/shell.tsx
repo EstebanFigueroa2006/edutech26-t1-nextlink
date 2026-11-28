@@ -2,12 +2,15 @@ import { createContext, useCallback, useContext, useEffect, useState, type React
 import { Link, useLocation } from '@tanstack/react-router';
 import { BookOpen, CalendarDays, ChevronRight, GraduationCap, LayoutDashboard, Link2, Menu, MessageSquareText, ShieldCheck, Sparkles, UserRound, X, ClipboardCheck, History } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { initialDrafts, fetchDrafts, fetchPanel, isApiEnabled, SessionExpiredError, type Draft, type Panel, type Status, statusLabels } from '@/lib/nextlink';
+import { initialDrafts, fetchDrafts, fetchHistorial, fetchNotas, fetchPanel, isApiEnabled, SessionExpiredError, type Draft, type Envio, type NotaFila, type Panel, type Status, statusLabels } from '@/lib/nextlink';
 import { aplicarEdiciones, irAlLogin } from '@/lib/validaciones';
 const DraftContext = createContext<{ drafts: Draft[]; setDrafts: React.Dispatch<React.SetStateAction<Draft[]>> } | null>(null);
 export function useDrafts() { const context = useContext(DraftContext); if (!context) throw new Error('Draft provider missing'); return context; }
 // Datos reales desde n8n (Azure SQL + borradores). Sin sesión o sin URL, la app usa los datos de ejemplo.
-type LiveData = { live: boolean; panel: Panel | null; loading: boolean; error: string; draftsLoading: boolean; reloadPanel: () => Promise<void>; reloadDrafts: () => Promise<void> };
+// Notas e historial viven aquí (no en cada pantalla): el shell no se desmonta al cambiar de ruta,
+// así Hoy, Estudiantes y la ficha comparten lo ya descargado y no vuelven a pedirlo a n8n.
+type LiveData = { live: boolean; panel: Panel | null; loading: boolean; error: string; draftsLoading: boolean; reloadPanel: () => Promise<void>; reloadDrafts: () => Promise<void>;
+ notas: Record<number, NotaFila[]>; notasLoading: boolean; notasError: string; envios: Envio[]; historialListo: boolean; reloadNotas: () => void };
 const LiveContext = createContext<LiveData | null>(null);
 export function useLive() { const context = useContext(LiveContext); if (!context) throw new Error('Live provider missing'); return context; }
 // Si n8n dice que la sesión venció, se vuelve al login (sin dejar datos en pantalla).
@@ -24,8 +27,31 @@ export function NextLinkShell({children}: {children:ReactNode}) {
  const reloadPanel = useCallback(async()=>{ if(!live)return; setLoading(true); setError(''); try{ setPanel(await fetchPanel()); }catch(e){ setError(handleApiError(e)); }finally{ setLoading(false); } },[live]);
  const reloadDrafts = useCallback(async()=>{ if(!live)return; setDraftsLoading(true); try{ setDrafts(aplicarEdiciones(await fetchDrafts())); }catch(e){ setError(handleApiError(e)); }finally{ setDraftsLoading(false); } },[live]);
  useEffect(()=>{ void reloadPanel(); void reloadDrafts(); },[reloadPanel,reloadDrafts]);
+ // Empieza en "cargando" para que la UI no muestre un número parcial antes de pedir las notas.
+ const [notas,setNotas] = useState<Record<number,NotaFila[]>>({}); const [notasLoading,setNotasLoading] = useState(live); const [notasError,setNotasError] = useState(''); const [intentoNotas,setIntentoNotas] = useState(0);
+ const clave = (panel?.grupos ?? []).map(g=>g.asignacion_id).filter((x): x is number => typeof x === 'number').join(',');
+ useEffect(()=>{
+  if(!panel)return;
+  // Docente sin asignaciones: no hay notas que pedir; sin esto la pantalla quedaría cargando para siempre.
+  if(!clave){ setNotas({}); setNotasLoading(false); return; }
+  let vivo=true; setNotasError(''); setNotasLoading(true);
+  Promise.all(clave.split(',').map(async x=>{ const id=Number(x); return [id, await fetchNotas(id)] as const; }))
+   .then(par=>{ if(vivo) setNotas(Object.fromEntries(par)); })
+   .catch(e=>{ if(vivo){ setNotas({}); setNotasError(e instanceof Error ? e.message : 'No se pudieron leer las notas.'); } })
+   .finally(()=>{ if(vivo) setNotasLoading(false); });
+  return ()=>{ vivo=false; };
+ // eslint-disable-next-line react-hooks/exhaustive-deps
+ },[clave,intentoNotas,panel===null]);
+ // Mensajes ya aprobados: se espera a tenerlos antes de mostrar los conteos (si no, el número cambia dos veces).
+ const [envios,setEnvios] = useState<Envio[]>([]); const [historialListo,setHistorialListo] = useState(!live);
+ useEffect(()=>{
+  if(!panel)return; let vivo=true;
+  fetchHistorial().then(h=>{ if(vivo) setEnvios(h.historial ?? []); }).catch(()=>{ /* sin historial la lista sigue funcionando */ }).finally(()=>{ if(vivo) setHistorialListo(true); });
+  return ()=>{ vivo=false; };
+ },[panel]);
+ const reloadNotas = useCallback(()=>setIntentoNotas(i=>i+1),[]);
  const title = path === '/' ? 'Hoy' : path === '/asistente' ? 'Asistente' : path === '/por-aprobar' ? 'Por aprobar' : path === '/historial' ? 'Historial' : path === '/estudiantes' ? 'Estudiantes' : 'Estudiante';
- return <LiveContext.Provider value={{live,panel,loading,error,draftsLoading,reloadPanel,reloadDrafts}}><DraftContext.Provider value={{drafts,setDrafts}}>
+ return <LiveContext.Provider value={{live,panel,loading,error,draftsLoading,reloadPanel,reloadDrafts,notas,notasLoading,notasError,envios,historialListo,reloadNotas}}><DraftContext.Provider value={{drafts,setDrafts}}>
  {open && <div className="fixed inset-0 z-20 bg-foreground/20" onClick={()=>setOpen(false)} aria-hidden="true"/>}
  <aside className={`app-sidebar ${open?'open':''}`} aria-label="Navegación principal">
  <Link to="/" className="brand" onClick={()=>setOpen(false)}><span className="brand-mark"><Link2 size={24}/></span><span><span className="brand-name">NextLink<span className="text-primary">.</span></span><span className="brand-caption block">SEGUIMIENTO DOCENTE</span></span></Link>
