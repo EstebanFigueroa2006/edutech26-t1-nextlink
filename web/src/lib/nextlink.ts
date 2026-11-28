@@ -31,7 +31,10 @@ export function buildChatRequest(question: string) {
   const token = getToken();
   return { action: 'sendMessage', sessionId: getChatSessionId(), chatInput: question, ...(token ? { metadata: { token } } : {}) };
 }
-export function readChatReply(result: unknown): string {
+// Sin emojis en el chat (pedido del equipo), aunque el modelo los ponga.
+const sinEmojis = (t: string) => t.replace(/[\u{1F000}-\u{1FAFF}\u{2600}-\u{27BF}\u{2B00}-\u{2BFF}\u{FE0F}]/gu, '').replace(/\*\*/g, '');
+export function readChatReply(result: unknown): string { return sinEmojis(readChatReplyRaw(result)); }
+function readChatReplyRaw(result: unknown): string {
   const first = Array.isArray(result) ? result[0] : result;
   if (typeof first === 'string') return first;
   if (first && typeof first === 'object') {
