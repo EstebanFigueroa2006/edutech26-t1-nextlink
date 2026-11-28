@@ -117,3 +117,11 @@ _La importación de los workflows en n8n se documentará en el checkpoint 2._
 | Cristopher | Agente de IA en n8n, problema, entrevistas y pitch |
 | Isaac | Base de datos: dataset, reglas de detección y casos de demo |
 | Esteban | Apoyo |
+
+## Historial de commits anterior
+
+El historial del repositorio se reescribió el 28 de noviembre de 2026. Estas capturas muestran los commits anteriores (27 y 28 de noviembre) como evidencia del trabajo del equipo.
+
+![Commits anteriores, parte 1](docs/historial/commits-anteriores-1.jpg)
+
+![Commits anteriores, parte 2](docs/historial/commits-anteriores-2.jpg)
