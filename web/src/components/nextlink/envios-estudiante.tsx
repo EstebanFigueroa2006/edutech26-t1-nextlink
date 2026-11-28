@@ -5,9 +5,9 @@ import { destinatarioLabels, fetchHistorial, type Envio } from '@/lib/nextlink';
 const quito = (iso: string | null) => iso ? new Intl.DateTimeFormat('es-EC', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'America/Guayaquil' }).format(new Date(iso)) : '';
 // Envíos del agente para un EST (nl_envios) y si respondieron en el hilo de Gmail. Uso: <EnviosEstudiante est={codigo}/>
 export function EnviosEstudiante({ est }: { est: string }) {
- const { live } = useLive();
+ const { live, panel } = useLive();
  const [envios, setEnvios] = useState<Envio[] | null>(null); const [error, setError] = useState('');
- useEffect(() => { if (!live) return; let vivo = true; setEnvios(null); setError(''); fetchHistorial(est).then(r => { if (vivo) setEnvios(r.historial); }).catch(e => { if (vivo) setError(handleApiError(e)); }); return () => { vivo = false; }; }, [live, est]);
+ useEffect(() => { if (!live) return; let vivo = true; setEnvios(null); setError(''); fetchHistorial(est).then(r => { if (vivo) setEnvios(r.historial); }).catch(e => { if (vivo) setError(handleApiError(e)); }); return () => { vivo = false; }; }, [live, est, panel]); // panel cambia tras escalar o aprobar: se recargan los envíos
  if (!live) return null;
  return <section className="mt-6"><h2 className="flex items-center gap-2 text-sm font-semibold"><Mail size={16} />Mensajes enviados</h2>
   {error && <p className="mt-2 text-xs text-muted-foreground">{error}</p>}

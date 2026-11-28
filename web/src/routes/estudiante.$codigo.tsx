@@ -35,7 +35,9 @@ function LiveDetail({codigo}:{codigo:string}){
  const {estudiantes,cargando:cargandoLista}=useEstudiantes();const entrada=estudiantes.find(e=>e.est===codigo);
  const [detalle,setDetalle]=useState<DetalleCaso|null>(null);const [error,setError]=useState('');
  const casoId=caso?.caso_id;
- useEffect(()=>{if(!casoId)return;let vivo=true;setDetalle(null);setError('');fetchDetalle(casoId).then(d=>{if(vivo)setDetalle(d);}).catch(e=>{if(vivo)setError(handleApiError(e));});return()=>{vivo=false;};},[casoId]);
+ useEffect(()=>{if(!casoId)return;let vivo=true;setDetalle(null);setError('');fetchDetalle(casoId).then(d=>{if(vivo)setDetalle(d);}).catch(e=>{if(vivo)setError(handleApiError(e));});return()=>{vivo=false;};
+ // Se vuelve a leer cuando el panel se recarga (p. ej., tras escalar o abrir el caso), para que el historial del estudiante muestre el cambio.
+ },[casoId,panel]);
  const asignacionId=caso?asignacionDelGrupo(panel?.grupos??[],caso.grupo_id,caso.materia):entrada?asignacionDelGrupo(panel?.grupos??[],entrada.grupo_id,entrada.materia):null;
  const [notas,setNotas]=useState<NotaEstudiante|null|undefined>(undefined);const [errorNotas,setErrorNotas]=useState('');
  useEffect(()=>{if(asignacionId==null)return;let vivo=true;setNotas(undefined);setErrorNotas('');fetchNotasEstudiante(asignacionId,codigo).then(r=>{if(vivo)setNotas(r.estudiantes.find(e=>e.est===codigo)??null);}).catch(e=>{if(vivo)setErrorNotas(handleApiError(e));});return()=>{vivo=false;};},[asignacionId,codigo]);
