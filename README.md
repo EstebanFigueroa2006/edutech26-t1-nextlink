@@ -93,6 +93,37 @@ Workflows: [`n8n/`](n8n/README.md).
 
 ## Cómo correrlo
 
+### Ver la demo (web del docente)
+
+Requisitos: **Node 22 o superior** e internet. No hace falta `.env` ni claves.
+
+```bash
+git clone https://github.com/EstebanFigueroa2006/edutech26-t1-nextlink
+cd edutech26-t1-nextlink/web
+npm install
+npm run dev
+```
+
+Abre la URL que muestre la consola (normalmente `http://localhost:5173`) e inicia sesión con la cuenta de demo:
+
+| Campo | Valor |
+|---|---|
+| Código de docente | `DOC-01` |
+| Contraseña | `demo-xnqu-qu7x` |
+
+Es un docente ficticio y todos los datos son sintéticos (estudiantes EST-###).
+
+- **Cómo funciona:** la web llama a webhooks de n8n Cloud (login, agente y API del panel) que leen la base en Azure SQL. La web nunca se conecta a la base directamente.
+- **Primera carga lenta:** si la base estaba en pausa, la primera consulta puede tardar hasta un minuto. Es normal; después responde con rapidez.
+- **Fecha de la demo:** el panel está fijado al 10 de noviembre de 2025, día en que están abiertos los 3 casos de la demo.
+- **Prueba sugerida:** en el asistente, escribe «¿Qué estudiantes están peor en mi materia?». El agente responde con el ranking y el motivo de cada caso.
+
+**Modo local (sin internet o si n8n no responde):** crea el archivo `web/.env.local` con una sola línea, `VITE_NEXTLINK_DEMO=true`, y vuelve a ejecutar `npm run dev`. En este modo la web no usa n8n, no pide inicio de sesión y muestra datos locales de ejemplo (`web/src/data/students.json`).
+
+Para reproducir toda la infraestructura (Azure SQL, workflows de n8n y credenciales), sigue [`docs/como-correrlo.md`](docs/como-correrlo.md).
+
+### Pruebas y datos del repo
+
 Requisito: **Node 22 o superior**, sin dependencias.
 
 ```bash
@@ -107,7 +138,7 @@ node src/generar-datos.mjs --dataset <ruta>/dataset-ficticio-colegio
 node src/build-kb.mjs
 ```
 
-_La importación de los workflows en n8n se documentará en el checkpoint 2._
+La importación de los workflows en n8n está en [`docs/como-correrlo.md`](docs/como-correrlo.md).
 
 ## Equipo
 
