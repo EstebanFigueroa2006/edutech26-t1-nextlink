@@ -115,9 +115,10 @@ CREATE TABLE dbo.Entrega (
     AsignacionId int NOT NULL,
     GrupoId int NOT NULL,
     FechaEntrega date NOT NULL,
-    MotivoAtraso varchar(12) NULL CHECK (MotivoAtraso IN ('OLVIDO','OTRO')),
+    -- Entrega tardía: 'MEDICO' (justificante médico) se califica sobre 10; 'OLVIDO' u 'OTRO', sobre 7.
+    MotivoAtraso varchar(12) NULL CONSTRAINT CK_Entrega_MotivoAtraso CHECK (MotivoAtraso IN ('OLVIDO','OTRO','MEDICO')),
     NotaOriginal decimal(4,2) NULL CHECK (NotaOriginal BETWEEN 0 AND 10),
-    NotaAplicada AS CONVERT(decimal(4,2), CASE WHEN MotivoAtraso = 'OLVIDO' AND NotaOriginal > 7 THEN 7 ELSE NotaOriginal END) PERSISTED,
+    NotaAplicada AS CONVERT(decimal(4,2), CASE WHEN MotivoAtraso IS NOT NULL AND MotivoAtraso <> 'MEDICO' AND NotaOriginal > 7 THEN 7 ELSE NotaOriginal END) PERSISTED,
     PRIMARY KEY (TareaId, MatriculaId),
     FOREIGN KEY (TareaId, AsignacionId, GrupoId) REFERENCES dbo.Tarea(TareaId, AsignacionId, GrupoId),
     FOREIGN KEY (MatriculaId, GrupoId) REFERENCES dbo.Matricula(MatriculaId, GrupoId)
