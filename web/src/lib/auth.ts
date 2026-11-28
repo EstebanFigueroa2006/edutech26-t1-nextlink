@@ -3,7 +3,7 @@
 // Aquí solo se guarda la sesión en el navegador y se controla qué pantalla se muestra.
 
 // URL pública del webhook de producción de W-login. Vacía = modo demostración sin login.
-export const WEBHOOK_LOGIN_URL: string = 'https://nextlink.app.n8n.cloud/webhook/sd/login';
+export const WEBHOOK_LOGIN_URL: string = import.meta.env.VITE_NEXTLINK_DEMO === 'true' ? '' : 'https://nextlink.app.n8n.cloud/webhook/sd/login';
 
 export const SESSION_STORAGE_KEY = 'nextlink.sesion';
 const LOGIN_TIMEOUT_MS = 15000;

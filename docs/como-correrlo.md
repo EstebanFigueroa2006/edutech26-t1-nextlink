@@ -82,3 +82,9 @@ La web completa del docente (Lovable) está en un repo aparte: [eight-academy-st
 4. «confirmo» → llega el correo a `CORREO_PRUEBA` y `nl_envios` lo registra como `enviado`.
 
 Más detalle: [`docs/agente-ia.md`](agente-ia.md) y [`docs/login.md`](login.md).
+
+## Seguimiento desde la ficha
+1. En modo demo, abre `http://localhost:5173/estudiante/EST-001`, pulsa **Abrir caso** y comprueba el estado **Caso abierto**. Aprueba el aviso de su representante en **Por aprobar**. Regresa a la ficha y verifica las opciones de **Coordinación de área** y **DECE**, en ese orden. Cada envío simulado requiere confirmar que sigue sin haber mejoría.
+2. Para usar cuentas del equipo, ejecuta `sqlserver/03_backend.sql` y luego `sqlserver/05_escalamiento_web.sql` en Azure SQL. Exporta el **W-web-api** que usa n8n. Si contiene acciones adicionales como `notas` e `historial`, consérvalas con `node n8n/integrar-seguimiento.mjs W-web-api-exportado.json W-web-api-actualizado.json`. Importa el resultado al flujo existente, conecta **Enviar escalamiento** a **SW-enviar**, verifica Azure SQL y publica la versión actualizada en el mismo webhook.
+3. Utiliza la versión actualizada de **SW-enviar**, conserva su dirección de prueba y verifica que tenga las filas sintéticas de `nl_resumen`. En modo conectado, un aviso simulado o fallido no habilita el siguiente paso. El primer caso manual de una matrícula puede usar un correo anterior confirmado, del mismo docente y estudiante, si es su único caso abierto. Para casos posteriores, el correo debe ser posterior a la apertura.
+4. Si el resultado del correo es incierto, el despacho queda reservado. Revisa n8n y Gmail antes de reconciliar el resultado en SQL mediante `api.FinalizarEscalamientoWeb` con el identificador y token de **Preparar escalamiento**.
